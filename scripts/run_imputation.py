@@ -713,7 +713,8 @@ def joint_report(lab: Lab, one_shot: dict, grouped: dict, args) -> dict:
     return scored
 
 
-def main() -> None:
+def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
+    """The lab arguments, from ``argv`` or the command line."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--data", required=True)
     parser.add_argument("--out", type=Path, default=None)
@@ -890,12 +891,16 @@ def main() -> None:
         default=None,
         help="with --joint: write the draws of both samplers to this .npz",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.joint and args.groups <= 1:
         parser.error("--joint compares the two samplers: give --groups")
     if args.save_draws is not None and not args.joint:
         parser.error("--save-draws needs --joint")
+    return args
 
+
+def main() -> None:
+    args = parse_arguments()
     torch.set_num_threads(args.threads)
     torch.manual_seed(args.seed)
     lab = Lab(args)
