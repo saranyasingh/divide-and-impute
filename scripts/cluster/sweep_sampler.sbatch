@@ -13,13 +13,12 @@
 #   PRESET   steps (default): one-shot and span-grouped at shares of the chain
 #            deterministic: the same with the deterministic (DDIM) sampler
 #            variants: number of groups, partial grouping, cheap re-pairing
+#            Several presets, separated by spaces, run one after the other in
+#            the same task: PRESET="steps deterministic"
+#   DRAWS    draws per window (default 4, as in the paper's tables)
 #
-# The whole step sweep (18 jobs of 3 seeds):
-#   for m in csdi pristi sssd; do
-#     for d in electricity_mixed electricity traffic beijing_air aqi36 physionet; do
-#       DATASET=$d MODEL=$m sbatch scripts/cluster/sweep_sampler.sbatch
-#     done
-#   done
+# All 18 pairs of model and data set are submitted, checked and tabulated by
+#   bash scripts/cluster/submit_sampler_sweep.sh
 #
 # The job is an array of three tasks, one per seed, each on one GPU. Each task
 # loads results/fully_trained/<run folder>/seed<k>.pt and writes
@@ -53,5 +52,8 @@ RUN="${RUN:-uv run --no-sync python}"
 export UV_OFFLINE=1
 mkdir -p logs
 
-$RUN scripts/sweep_sampler.py --dataset "$DATASET" --model "$MODEL" \
-    --preset "$PRESET" --seeds "$SEED" --device cuda "$@"
+for preset in $PRESET; do
+    $RUN scripts/sweep_sampler.py --dataset "$DATASET" --model "$MODEL" \
+        --preset "$preset" --seeds "$SEED" --device cuda \
+        ${DRAWS:+--draws "$DRAWS"} "$@"
+done

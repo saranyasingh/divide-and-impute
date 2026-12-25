@@ -34,6 +34,8 @@ A setting is ``key=value`` pairs joined by commas, e.g. ``k=1,s=17`` (one-shot,
   cheap one-shot reference.
 
 ``--settings "k=1,s=8 k=3,s=8"`` runs the listed settings in place of a preset.
+``--draws 32`` gives every setting that does not set ``n`` that many draws
+(``n=32`` is added to its name, so runs at different draws are kept apart).
 
 Every setting is scored with: the normalised CRPS of the tables; the mean
 absolute error ``A`` and the mean pair distance ``S`` of the draws, which give
@@ -345,6 +347,7 @@ def main() -> None:
         "--preset", default="steps", choices=("steps", "deterministic", "variants")
     )
     parser.add_argument("--settings", default=None)
+    parser.add_argument("--draws", type=int, default=None)
     parser.add_argument("--seeds", default="0,1,2")
     parser.add_argument("--device", default="cuda", choices=("cuda", "cpu"))
     parser.add_argument("--data-dir", type=Path, default=REPO / "data")
@@ -364,6 +367,13 @@ def main() -> None:
     settings = (
         args.settings.split() if args.settings else preset_settings(args.preset, chain)
     )
+    if args.draws is not None and args.draws != DEFAULTS["n"]:
+        if args.draws < 2:
+            raise SystemExit("--draws takes 2 or more")
+        settings = [
+            s if parse_setting(s)["n"] != DEFAULTS["n"] else f"{s},n={args.draws}"
+            for s in settings
+        ]
     out = args.out_dir / "sampler_sweep" / (name + ("_smoke" if args.smoke else ""))
     out.mkdir(parents=True, exist_ok=True)
     for seed in (int(seed) for seed in args.seeds.split(",")):
