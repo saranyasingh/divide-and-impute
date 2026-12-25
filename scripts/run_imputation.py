@@ -150,6 +150,20 @@ def block_missing_mask(
     return hidden | (rng.random((steps, channels)) < point_rate)
 
 
+def stagger(observed: np.ndarray, cycle: int) -> np.ndarray:
+    """Shift each channel of a ``(steps, channels)`` mask by its own lag.
+
+    The lags are spread evenly over one ``cycle`` of the block pattern (its
+    observed and hidden steps together), and the shift wraps around the end of
+    the series. Every channel keeps the gaps it had, at other times, so the
+    hidden share and the gap lengths of a channel do not change; what changes
+    is that the channels are no longer hidden at the same time steps.
+    """
+    channels = observed.shape[1]
+    lags = np.round(np.arange(channels) * cycle / channels).astype(int)
+    return np.stack([np.roll(observed[:, c], lags[c]) for c in range(channels)], axis=1)
+
+
 class Lab:
     def __init__(self, args: argparse.Namespace):
         self.args = args
@@ -208,7 +222,10 @@ class Lab:
                 channel_specific=args.channel_specific,
                 seed=args.mask_seed,
             )
-            observed = np.broadcast_to(observed, (1, steps, channels))[0] & recorded
+            observed = np.broadcast_to(observed, (1, steps, channels))[0]
+            if args.stagger:
+                observed = stagger(observed, args.observe_length + args.block_length)
+            observed = observed & recorded
         else:
             # Single values removed at random: the test mask of the CSDI
             # paper for its healthcare data (its section 6.1).
@@ -723,6 +740,13 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--block-length", type=int, default=13)
     parser.add_argument("--gap-rate", type=float, default=0.1)
     parser.add_argument("--channel-specific", type=float, default=0.35)
+    parser.add_argument(
+        "--stagger",
+        action="store_true",
+        help="shift the block pattern in time by a different amount in every "
+        "channel, so that the channels are not hidden together: each channel "
+        "keeps its own gaps, and at most time steps some channel is observed",
+    )
     parser.add_argument(
         "--missing-rate",
         type=float,

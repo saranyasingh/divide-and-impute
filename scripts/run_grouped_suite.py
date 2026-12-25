@@ -172,6 +172,61 @@ DATASETS.update(
     }
 )
 
+# The data sets of the regime test (scripts/report_regime_test.py), none of
+# them used when the claim it tests was made. Three with the gap mask, which
+# hides all channels together: one with a strong daily cycle (solar), one that
+# is close to a random walk (exchange), and one in between (taxi). Two with
+# the same gaps shifted in time channel by channel (--stagger), so that some
+# channel is observed at almost every time step. The lab settings are those of
+# `electricity` and `traffic`, the other two GluonTS files.
+GLUONTS_LAB = (
+    f"--n-channels 8 {GAP_MASK} --window 73 --period 24 "
+    "--stride 1 --eval-stride 48 --whole-series"
+)
+DATASETS.update(
+    {
+        "solar": {
+            "what": "GluonTS solar, 8 stations, hourly; gap mask; whole series",
+            "file": "gluonts_solar.npz",
+            "prepare": ["prepare_gluonts.py", "--dataset", "solar"],
+            "lab": GLUONTS_LAB,
+            "scored": "all",
+        },
+        "taxi": {
+            "what": "GluonTS taxi, 8 locations, half-hourly; gap mask; whole series",
+            "file": "gluonts_taxi.npz",
+            "prepare": ["prepare_gluonts.py", "--dataset", "taxi"],
+            # One month of data: score every window of 24 steps, not every other.
+            "lab": GLUONTS_LAB.replace("--eval-stride 48", "--eval-stride 24"),
+            "scored": "all",
+        },
+        "exchange": {
+            "what": "LSTNet exchange rates, 8 currencies, daily; gap mask; "
+            "whole series",
+            "file": "exchange.npz",
+            "prepare": ["prepare_exchange.py"],
+            "lab": GLUONTS_LAB,
+            "scored": "all",
+        },
+        "solar_staggered": {
+            "what": "GluonTS solar, 8 stations, hourly; the gap mask shifted in "
+            "time channel by channel; whole series",
+            "file": "gluonts_solar.npz",
+            "prepare": ["prepare_gluonts.py", "--dataset", "solar"],
+            "lab": f"{GLUONTS_LAB} --stagger",
+            "scored": "all",
+        },
+        "electricity_staggered": {
+            "what": "CSDI-paper electricity (GluonTS), 8 series; the gap mask "
+            "shifted in time channel by channel; whole series",
+            "file": "gluonts_electricity.npz",
+            "prepare": ["prepare_gluonts.py", "--dataset", "electricity"],
+            "lab": f"{GLUONTS_LAB} --stagger",
+            "scored": "all",
+        },
+    }
+)
+
 SAMPLERS = (("one_shot", "One-shot"), ("grouped", "Grouped"), ("repaired", "Re-paired"))
 METRICS = (
     ("crps", "CRPS"),
